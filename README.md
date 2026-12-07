@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/assets/hero.png" alt="Accurova PhotoVault Tracker: Desktop app that syncs RAW-vs-processed photoshoot progress to a Google Sheet" width="100%"></p>
+
 <div align="center">
 
 # Accurova PhotoVault Tracker
@@ -35,7 +37,7 @@ You can point the app at a year (or drive root) folder directly. If a subfolder 
 - Recursive container-folder detection — point it at a whole year or drive and it finds the shoot folders itself
 - Google Sheets sync with a clickable `HYPERLINK("file:///...")` Full Path column
 - Newest-shoot-first sorting, with a preserved manual `Remarks` column
-- Preserves six more manually-managed columns (`Workflow Status`, `Client`, `Type`, `Priority`, `Tags`, `Client Token`) across rewrites — these are owned by the [Accurova Workflow Dashboard](../accurova-workflow-dashboard) when both apps share a sheet; this script never reads or computes them, only carries them through untouched
+- Preserves six more manually-managed columns (`Workflow Status`, `Client`, `Type`, `Priority`, `Tags`, `Client Token`) across rewrites — these are owned by the [Accurova Workflow Dashboard](https://github.com/TheBooleanJulian/accurova-workflow-dashboard) when both apps share a sheet; this script never reads or computes them, only carries them through untouched
 - Moved/relocated folder detection — updates the existing row in place instead of creating an orphan + duplicate
 - Incremental sync — unchanged rows untouched, changed rows updated in place, new folders inserted at the correct position
 - Local scan cache written before every Sheets sync, so a failed sync never loses data, plus a "Retry Last Sync" button
@@ -144,15 +146,12 @@ Versioned as `MAJOR.MINOR.PATCH`: **MAJOR** = a workflow or config-breaking chan
 Found a bug, or have an idea for the roadmap above? Submit it here:
 https://forms.gle/qRCimSyoosWyNwXdA
 
+<!-- tbj:license:start · managed by tbj-brand — edits inside are overwritten -->
 ## License
 
 This project is dual licensed.
 
-- Community Edition — [GNU Affero General Public License v3 (AGPLv3)](LICENSE). Free to use, modify, and self-host. If you distribute a modified version or run it as a network service, you must make the corresponding source available.
-- Commercial License — for organisations that want to embed, modify, or distribute this software without AGPLv3's obligations. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+- **Community Edition** — [GNU Affero General Public License v3 (AGPLv3)](LICENSE). Free to use, modify, and self-host. If you distribute a modified version or run it as a network service, you must make the corresponding source available.
+- **Commercial License** — for organisations that want to embed, modify, or distribute this software without AGPLv3's obligations. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+<!-- tbj:license:end -->
 
----
-
-<div align="center">
-<sub>Built by <a href="https://github.com/TheBooleanJulian">@TheBooleanJulian</a></sub>
-</div>
