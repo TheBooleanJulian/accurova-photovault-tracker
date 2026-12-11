@@ -2,3 +2,5 @@
 client_secret.json
 __pycache__/
 *.lnk
+# Google Drive / Windows folder metadata, never commit
+desktop.ini
