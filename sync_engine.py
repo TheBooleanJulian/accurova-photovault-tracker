@@ -53,19 +53,30 @@ HEADERS = [
 
 DASHBOARD_COLUMNS = ["Workflow Status", "Client", "Type", "Priority", "Tags", "Client Token"]
 
-DATE_PATTERN = re.compile(r"^(\d{4})_(\d{2})_(\d{2})[\s_\-]*(.*)$")
+# A shoot folder starts with YYYY_MM_DD (or YYYY_MM_DD-DD for a multi-day trip)
+# followed by whitespace and the shoot title, e.g. '2026_07_01 ISO test' or
+# '2024_11_29-01 AFA Suntec'. Matching this is also the recursion boundary: once
+# a folder is a shoot, everything underneath it (Day 1, dslr, GoPro, Exports...)
+# is aggregated into that one shoot rather than scanned as separate shoots.
+DATE_PATTERN = re.compile(r"^(\d{4})_(\d{2})_(\d{2})(?:-(\d{2}))?\s+(.*)$")
+
+# Infrastructure/utility folders that should never be indexed as shoots.
+IGNORED_FOLDER_NAMES = {"_logs", "movie", "video", "raw vids", "sjcam"}
 
 
 def parse_date_from_name(folder_name: str):
     """
     Extract a date + display title from a folder name like:
         '2026_07_01 ISO test' -> (date(2026,7,1), 'ISO test')
+        '2024_11_29-01 AFA Suntec' -> (date(2024,11,29), 'AFA Suntec')
+    The date stored for a multi-day trip is its start date (the -DD suffix is
+    part of the folder pattern, not the Date column).
     Returns (None, folder_name) if no leading date is found.
     """
     match = DATE_PATTERN.match(folder_name.strip())
     if not match:
         return None, folder_name
-    year, month, day, rest = match.groups()
+    year, month, day, _end_day, rest = match.groups()
     try:
         d = date(int(year), int(month), int(day))
     except ValueError:
@@ -80,7 +91,9 @@ def count_files(folder_path: str, extensions: list) -> int:
     """
     exts = {e.lower().lstrip(".") for e in extensions}
     count = 0
-    for _root, _dirs, files in os.walk(folder_path):
+    for _root, dirs, files in os.walk(folder_path):
+        # Skip utility/system subfolders (MOVIE, Video, RAW VIDS, sjcam, _logs...).
+        dirs[:] = [d for d in dirs if not is_ignored_folder(d)]
         for fname in files:
             ext = fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
             if ext in exts:
@@ -150,8 +163,13 @@ def _with_retry(func, *args, max_retries: int = 5, base_delay: float = 15, log=p
 
 
 def is_shoot_folder(folder_name: str) -> bool:
-    """True if folder_name itself looks like a dated photoshoot (starts with YYYY_MM_DD)."""
+    """True if folder_name looks like a dated photoshoot (YYYY_MM_DD[-DD] + title)."""
     return DATE_PATTERN.match(folder_name.strip()) is not None
+
+
+def is_ignored_folder(folder_name: str) -> bool:
+    """True for system/utility folders (logs, video folders, cameras) that are never shoots."""
+    return folder_name.strip().lower() in IGNORED_FOLDER_NAMES
 
 
 def resolve_shoot_folders(path: str, max_depth: int = 6, _depth: int = 0) -> list:
@@ -163,25 +181,40 @@ def resolve_shoot_folders(path: str, max_depth: int = 6, _depth: int = 0) -> lis
     Recurses down through any folder that doesn't itself look like a dated
     shoot, however many levels deep that goes (year > month > shoot, or just
     year > shoot, etc.) - no need to manually point the app at every month.
-    Bottoms out at: a folder matching YYYY_MM_DD naming, a folder with no
-    subfolders left to descend into, or max_depth being reached.
+    Bottoms out at: a folder matching YYYY_MM_DD[-DD] naming (it is NOT
+    descended into - its whole subtree belongs to that one shoot), an ignored
+    utility folder (skipped entirely), a folder with no subfolders left to
+    descend into, or max_depth being reached.
     """
     name = os.path.basename(os.path.normpath(path))
+
+    if is_ignored_folder(name):
+        return []
 
     if is_shoot_folder(name):
         return [path]
 
     try:
-        subdirs = sorted(
-            os.path.join(path, f) for f in os.listdir(path)
-            if os.path.isdir(os.path.join(path, f))
-        )
+        all_subdirs = [
+            f for f in os.listdir(path) if os.path.isdir(os.path.join(path, f))
+        ]
     except OSError:
-        subdirs = []
+        all_subdirs = []
+    subdirs = sorted(
+        os.path.join(path, f) for f in all_subdirs if not is_ignored_folder(f)
+    )
 
-    if not subdirs or _depth >= max_depth:
-        # Nothing left to descend into (or safety depth reached) - treat this
-        # folder itself as the shoot rather than silently skipping it.
+    if not subdirs:
+        if all_subdirs:
+            # This container held only ignored utility subfolders (e.g. Video) -
+            # there is no shoot here to index.
+            return []
+        # A leaf folder with no subfolders: treat it as the shoot rather than
+        # silently skipping it (older folders may lack a date prefix).
+        return [path]
+
+    if _depth >= max_depth:
+        # Safety depth reached - treat this folder itself as the shoot.
         return [path]
 
     results = []
@@ -194,9 +227,10 @@ def scan_root_folder(root_path: str, raw_exts: list, processed_exts: list,
                       threshold_pct: float, log=print, max_depth: int = 6) -> list:
     """
     Scan root_path for photoshoot folders. Immediate subfolders that already
-    look like dated shoots (YYYY_MM_DD ...) are used directly; anything else
-    (year folders, month folders, etc.) is treated as a container and descended
-    into automatically until real shoot folders are found.
+    look like dated shoots (YYYY_MM_DD[-DD] ...) are used directly; anything
+    else (year folders, month folders, etc.) is treated as a container and
+    descended into automatically until real shoot folders are found. Ignored
+    utility folders and folders with no RAW/processed photos are skipped.
     Returns a list of record dicts.
     """
     records = []
@@ -210,6 +244,9 @@ def scan_root_folder(root_path: str, raw_exts: list, processed_exts: list,
     )
 
     for name in immediate_subfolders:
+        if is_ignored_folder(name):
+            log(f"  - Ignoring utility folder: {name}")
+            continue
         child_path = os.path.join(root_path, name)
         shoot_paths = resolve_shoot_folders(child_path, max_depth=max_depth)
 
@@ -217,6 +254,10 @@ def scan_root_folder(root_path: str, raw_exts: list, processed_exts: list,
             shoot_name = os.path.basename(os.path.normpath(shoot_path))
             raw_count = count_files(shoot_path, raw_exts)
             processed_count = count_files(shoot_path, processed_exts)
+            rel = os.path.relpath(shoot_path, root_path)
+            if raw_count == 0 and processed_count == 0:
+                log(f"    {rel}: 0 RAW / 0 processed -> skipped (no photos)")
+                continue
             ratio, status = classify(raw_count, processed_count, threshold_pct)
             d, _title = parse_date_from_name(shoot_name)
 
@@ -231,7 +272,6 @@ def scan_root_folder(root_path: str, raw_exts: list, processed_exts: list,
                 "status": status,
                 "last_scanned": datetime.now().strftime("%Y-%m-%d %H:%M"),
             })
-            rel = os.path.relpath(shoot_path, root_path)
             log(f"    {rel}: {raw_count} RAW / {processed_count} processed -> {status}")
 
     return records

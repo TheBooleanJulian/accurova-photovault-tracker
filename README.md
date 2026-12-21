@@ -13,7 +13,7 @@
 
 ---
 
-**Current version: v1.8.0**
+**Current version: v1.11.0**
 
 ## What it does
 
@@ -27,7 +27,17 @@ It's built to match the folder pattern you already use:
 ```
 Each immediate subfolder of a root folder = one row in the sheet. Files are counted recursively within each subfolder, so it doesn't matter if your NEFs and JPGs live in nested folders (e.g. `raw/` and `edited/`).
 
-You can point the app at a year (or drive root) folder directly. If a subfolder doesn't itself look like a dated shoot (`YYYY_MM_DD ...`), the app treats it as a container and automatically keeps descending into it until it finds the actual shoot folders, however many levels deep that goes.
+You can point the app at a year (or drive root) folder directly. If a subfolder doesn't itself look like a dated shoot (`YYYY_MM_DD[-DD] ...`), the app treats it as a container and automatically keeps descending into it until it finds the actual shoot folders, however many levels deep that goes. Once a folder matches `YYYY_MM_DD <Title>` or `YYYY_MM_DD-DD <Title>`, it is one shoot: every RAW/processed file underneath it (`Day 1/`, `dslr/`, `GoPro/`, `Exports/`...) is counted together and its subfolders are never indexed as separate shoots.
+
+Utility folders (`_logs`, `MOVIE`, `Video`, `RAW VIDS`, `sjcam`) are ignored, and folders with 0 RAW + 0 processed photos are skipped so they don't clutter the sheet.
+
+### Normalising older folders (one-off)
+Older folders that don't follow the naming convention can be normalised with `cleanup_folders.py`. It reads EXIF `DateTimeOriginal` dates where needed, renames multi-day trips to `YYYY_MM_DD-DD <Trip Name> <Location>`, converts hyphenated dates (`YYYY-MM-DD` → `YYYY_MM_DD`), adds missing date prefixes, and lists empty/utility folders for safe manual deletion:
+```bash
+python cleanup_folders.py --dry-run   # preview only, changes nothing
+python cleanup_folders.py             # apply the planned renames
+```
+EXIF reads use an evenly spaced sample per directory (default 4 photos, `--files-per-dir` to change) because PhotoVault drives can be slow per file open.
 
 ## Features
 
@@ -125,6 +135,7 @@ Further ideas (summary tab, standalone `.exe` build, CSV/Excel export, duplicate
 
 Versioned as `MAJOR.MINOR.PATCH`: **MAJOR** = a workflow or config-breaking change, **MINOR** = a new feature, **PATCH** = a bug fix with no new behavior.
 
+- **v1.11.0** — Scanner stops recursing at any `YYYY_MM_DD <Title>` / `YYYY_MM_DD-DD <Title>` shoot folder (aggregating all nested RAW/processed counts underneath), ignores utility folders (`_logs`, `MOVIE`, `Video`, `RAW VIDS`, `sjcam`) and 0-photo folders, and parses the multi-day `-DD` suffix cleanly. Added `cleanup_folders.py` (`--dry-run` first) to rename non-conforming folders using EXIF dates and list empty/utility folders
 - **v1.10.0** — Sync removes duplicate rows (same Full Path), keeping the most recently scanned copy. If duplicates hold different Remarks / dashboard values, the app asks before merging (Remarks/Tags are combined; other columns keep the newest row's value) and leaves them untouched if you say no
 - **v1.9.0** — Renamed to Accurova PhotoVault Tracker; OAuth client credentials now load from environment / `.env` first (JSON file is a fallback); added `run.bat` and an **Open Sheet** button
 - **v1.8.0** — Prepopulated RAW/Processed extension fields with common formats across camera brands by default
