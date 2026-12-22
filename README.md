@@ -57,7 +57,11 @@ You can point the app at a year (or drive root) folder directly. If a subfolder 
 
 ## Screenshots
 
-_Screenshots coming soon._ The app is a native Tkinter window with an "Add Folder...", Sheet ID/URL field, and a scan log panel.
+Shown with a demo folder.
+
+![Main window with folders to scan, Google Sheet settings, options and the log](docs/screenshots/main-window.png)
+
+The app is a native Tkinter window with an "Add Folder...", Sheet ID/URL field, and a scan log panel.
 
 ## Quick Start
 
